@@ -27,3 +27,8 @@ dist-ssr
 .gemini/
 .antigravity/
 
+
+# Local secrets
+.env
+
+dist-tunnel
