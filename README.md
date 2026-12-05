@@ -84,6 +84,10 @@ Paste a GitHub **personal access token** (fine-grained, *Contents: read*) in the
 
 Parsing and graph building take seconds even for thousands of files; the knowledge graph is explorable while the AI is still writing documentation. Without Ollama the analysis still completes with static documentation.
 
+## Hosting
+
+The whole stack runs free on one Oracle Cloud Always-Free ARM VM, served over HTTPS (Caddy + Let's Encrypt + sslip.io, no domain needed): see [deploy/ORACLE_CLOUD.md](deploy/ORACLE_CLOUD.md). On the VM it's `bash deploy/setup-vm.sh`, which uses `docker-compose.prod.yml`.
+
 ## API overview
 
 | Method | Path | Purpose |

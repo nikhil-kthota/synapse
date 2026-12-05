@@ -1,0 +1,17 @@
+# Builds the React UI and serves it with Caddy, which also proxies /api to the backend
+# and gets a free Let's Encrypt HTTPS certificate for $DOMAIN.
+FROM node:20-bookworm-slim AS build
+WORKDIR /web
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY index.html vite.config.js ./
+COPY public ./public
+COPY src ./src
+# The UI calls the API on its own origin; Caddy routes /api to the backend.
+ARG PUBLIC_URL
+ENV VITE_API_URL=$PUBLIC_URL
+RUN npm run build
+
+FROM caddy:2
+COPY deploy/Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /web/dist /srv/synapse

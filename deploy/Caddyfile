@@ -1,0 +1,28 @@
+{$DOMAIN} {
+	encode gzip zstd
+
+	# API: chat answers stream, so flush immediately; uploads can be up to 200 MB.
+	handle /api/* {
+		request_body {
+			max_size 210MB
+		}
+		reverse_proxy backend:8080 {
+			flush_interval -1
+		}
+	}
+
+	handle /actuator/health {
+		reverse_proxy backend:8080
+	}
+
+	# UI is built with base /synapse/.
+	handle /synapse/* {
+		root * /srv
+		try_files {path} /synapse/index.html
+		file_server
+	}
+
+	handle {
+		redir * /synapse/ 302
+	}
+}
