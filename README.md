@@ -86,7 +86,14 @@ Parsing and graph building take seconds even for thousands of files; the knowled
 
 ## Hosting
 
-The whole stack runs free on one Oracle Cloud Always-Free ARM VM, served over HTTPS (Caddy + Let's Encrypt + sslip.io, no domain needed): see [deploy/ORACLE_CLOUD.md](deploy/ORACLE_CLOUD.md). On the VM it's `bash deploy/setup-vm.sh`, which uses `docker-compose.prod.yml`.
+Share your running Synapse on a public HTTPS link through a free [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/). All features work, including GPU-accelerated AI docs. The site is online while the script's window is open, and the link changes every run.
+
+```powershell
+winget install --id Cloudflare.cloudflared             # one-time
+powershell -ExecutionPolicy Bypass -File .\tunnel.ps1
+```
+
+The script starts PostgreSQL, Ollama and the backend if they aren't running, builds the UI with `--mode tunnel` (API calls go to the same origin), serves it with `vite preview` on :4173 (which proxies `/api` to :8080) and opens the tunnel. Share the printed `https://….trycloudflare.com` address with `/synapse/` on the end.
 
 ## API overview
 

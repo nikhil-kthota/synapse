@@ -31,5 +31,4 @@ dist-ssr
 # Local secrets
 .env
 
-# Production secrets (VM)
-.env.prod
+dist-tunnel

@@ -1,5 +1,6 @@
 // Thin wrapper around fetch for the Synapse backend (Spring Boot on :8080 by default).
-export const API_URL = (import.meta.env.VITE_API_URL || 'http://localhost:8080').replace(/\/$/, '');
+// An empty VITE_API_URL (tunnel build) means "same origin": the server in front proxies /api.
+export const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:8080').replace(/\/$/, '');
 
 const TOKEN_KEY = 'synapse-token';
 
