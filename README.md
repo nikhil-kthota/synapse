@@ -86,14 +86,16 @@ Parsing and graph building take seconds even for thousands of files; the knowled
 
 ## Hosting
 
-Share your running Synapse on a public HTTPS link through a free [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/). All features work, including GPU-accelerated AI docs. The site is online while the script's window is open, and the link changes every run.
+The app lives at a fixed address, **https://nikhil-kthota.github.io/synapse/**, at no cost. The UI is static on GitHub Pages; the backend, database and AI model run on the host laptop (GPU-accelerated) and are reached through a free [Cloudflare quick tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/do-more-with-tunnels/trycloudflare/). It's online while the script's window is open.
 
 ```powershell
-winget install --id Cloudflare.cloudflared             # one-time
+winget install --id Cloudflare.cloudflared             # one-time; also needs the GitHub CLI logged in (gh auth login)
 powershell -ExecutionPolicy Bypass -File .\tunnel.ps1
 ```
 
-The script starts PostgreSQL, Ollama and the backend if they aren't running, builds the UI with `--mode tunnel` (API calls go to the same origin), serves it with `vite preview` on :4173 (which proxies `/api` to :8080) and opens the tunnel. Share the printed `https://….trycloudflare.com` address with `/synapse/` on the end.
+How it works: the tunnel's address changes every run, so `tunnel.ps1` writes it to `api.json` on the repo's `tunnel` branch, and the Pages UI reads that file at startup ([src/api/client.js](src/api/client.js)). The script also starts PostgreSQL, Ollama and the backend if they aren't running. Press Ctrl+C to stop; it then marks the server offline, and visitors see an "offline" message instead of an error. The backend's CORS list already allows `https://nikhil-kthota.github.io`.
+
+To publish UI changes to Pages: `npm run deploy` (needs `git config user.name` / `user.email` set).
 
 ## API overview
 

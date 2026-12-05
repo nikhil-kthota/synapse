@@ -1,6 +1,54 @@
 // Thin wrapper around fetch for the Synapse backend (Spring Boot on :8080 by default).
-// An empty VITE_API_URL (tunnel build) means "same origin": the server in front proxies /api.
-export const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:8080').replace(/\/$/, '');
+//
+// Where the API lives:
+//  - VITE_API_URL, when set at build time, always wins.
+//  - On GitHub Pages (<owner>.github.io/<repo>/) the backend runs on the host's laptop behind a
+//    Cloudflare tunnel whose address changes every run. tunnel.ps1 writes the current address to
+//    api.json on the repo's `tunnel` branch, and the UI reads it from there at startup.
+//  - Otherwise (local dev): http://localhost:8080.
+const LOCAL_API = 'http://localhost:8080';
+const OFFLINE = 'The Synapse server is offline right now: the host laptop is not running it. Try again later.';
+
+function pagesRepo() {
+  const { hostname, pathname } = window.location;
+  if (!hostname.endsWith('.github.io')) return null;
+  const owner = hostname.slice(0, -'.github.io'.length);
+  const repo = pathname.split('/').filter(Boolean)[0];
+  return repo ? { owner, repo } : null;
+}
+
+async function readTunnelConfig({ owner, repo }) {
+  const sources = [
+    // The API reflects updates immediately (60 requests/hour per visitor IP without a token)...
+    [`https://api.github.com/repos/${owner}/${repo}/contents/api.json?ref=tunnel`,
+      { headers: { Accept: 'application/vnd.github.raw+json' }, cache: 'no-store' }],
+    // ...raw.githubusercontent.com has no such limit but can lag up to ~5 minutes behind.
+    [`https://raw.githubusercontent.com/${owner}/${repo}/tunnel/api.json?t=${Date.now()}`, { cache: 'no-store' }],
+  ];
+  for (const [url, init] of sources) {
+    try {
+      const res = await fetch(url, init);
+      if (res.ok) return await res.json();
+    } catch { /* try the next source */ }
+  }
+  return null;
+}
+
+let apiUrlPromise;
+/** Resolves the backend base URL, or null when the hosted server is offline. */
+export function getApiUrl() {
+  if (!apiUrlPromise) {
+    apiUrlPromise = (async () => {
+      const configured = import.meta.env.VITE_API_URL;
+      if (configured) return configured.replace(/\/$/, '');
+      const repo = pagesRepo();
+      if (!repo) return LOCAL_API;
+      const config = await readTunnelConfig(repo);
+      return config?.apiUrl ? config.apiUrl.replace(/\/$/, '') : null;
+    })();
+  }
+  return apiUrlPromise;
+}
 
 const TOKEN_KEY = 'synapse-token';
 
@@ -29,9 +77,12 @@ async function request(path, { method = 'GET', body, form, raw, signal } = {}) {
   if (token) headers.Authorization = `Bearer ${token}`;
   if (body !== undefined) headers['Content-Type'] = 'application/json';
 
+  const apiUrl = await getApiUrl();
+  if (!apiUrl) throw new ApiError(OFFLINE, 0);
+
   let response;
   try {
-    response = await fetch(`${API_URL}${path}`, {
+    response = await fetch(`${apiUrl}${path}`, {
       method,
       headers,
       body: form ?? (body !== undefined ? JSON.stringify(body) : undefined),
@@ -39,7 +90,10 @@ async function request(path, { method = 'GET', body, form, raw, signal } = {}) {
     });
   } catch (err) {
     if (err.name === 'AbortError') throw err;
-    throw new ApiError('Cannot reach the Synapse server. Is the backend running on ' + API_URL + '?', 0);
+    // A stale tunnel address (laptop stopped without updating api.json) also lands here.
+    throw new ApiError(apiUrl === LOCAL_API
+      ? `Cannot reach the Synapse server. Is the backend running on ${apiUrl}?`
+      : OFFLINE, 0);
   }
 
   if (response.status === 401 && token) {
