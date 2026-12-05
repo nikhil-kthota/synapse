@@ -31,4 +31,3 @@ dist-ssr
 # Local secrets
 .env
 
-dist-tunnel
