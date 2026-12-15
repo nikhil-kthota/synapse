@@ -21,11 +21,13 @@ function Test-Exit([scriptblock]$command) {
 # Calls the GitHub API with a JSON body sent from a file, which avoids PowerShell's quoting pitfalls.
 function Invoke-GitHub($method, $path, $body) {
     $ErrorActionPreference = 'Continue'
-    $file = New-TemporaryFile
+    # .NET rather than New-TemporaryFile, which isn't always loadable when Windows PowerShell is
+    # started from PowerShell 7.
+    $file = [IO.Path]::GetTempFileName()
     try {
         # No byte-order mark: GitHub rejects JSON that starts with one (Set-Content -Encoding utf8 adds it on 5.1).
-        [IO.File]::WriteAllText($file.FullName, ($body | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding $false))
-        $out = gh api -X $method $path --input $file.FullName 2>&1
+        [IO.File]::WriteAllText($file, ($body | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding $false))
+        $out = gh api -X $method $path --input $file 2>&1
         if ($LASTEXITCODE -ne 0) { throw "GitHub API $method $path failed: $out" }
         ($out | Out-String) | ConvertFrom-Json
     } finally { Remove-Item $file -ErrorAction SilentlyContinue }
